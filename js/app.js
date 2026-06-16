@@ -5,6 +5,8 @@ const App = (() => {
     let draggingParentBlockId = null;
     let draggingColId = null;
     let dragOverTarget = null;
+    let isRichTextEditing = false;
+    let pendingRichTextUpdate = null;
 
     const STORAGE_KEY = 'email_template_editor_state_v1';
 
@@ -58,21 +60,55 @@ const App = (() => {
 
         PreviewRenderer.init('#preview-iframe', '#preview-container');
 
+        RichText.init(document.getElementById('editor-canvas'), {
+            onFormat: onRichTextFormat,
+            onShow: onRichTextToolbarShow,
+            onHide: onRichTextToolbarHide
+        });
+
         renderComponentList();
         bindGlobalEvents();
         renderEditor();
         PreviewRenderer.render(initialState.blocks);
     }
 
+    function onRichTextFormat(info) {
+        if (!info || !info.blockId) return;
+
+        var sanitizedHtml = TemplateEngine.sanitizeRichText(info.html);
+
+        if (info.parentBlockId && info.colId) {
+            LayoutManager.updateColumnBlock(info.parentBlockId, info.colId, info.blockId, { text: sanitizedHtml });
+        } else {
+            LayoutManager.updateBlock(info.blockId, { text: sanitizedHtml });
+        }
+    }
+
+    function onRichTextToolbarShow(selectionInfo) {
+        isRichTextEditing = true;
+        if (selectionInfo && selectionInfo.blockId) {
+            LayoutManager.selectAnyBlock(selectionInfo.blockId);
+        }
+    }
+
+    function onRichTextToolbarHide() {
+        isRichTextEditing = false;
+        renderEditor();
+    }
+
     function onStateChange(state) {
         saveStateToStorage(state);
-        renderEditor();
+        if (!isRichTextEditing) {
+            renderEditor();
+        }
         PreviewRenderer.render(state.blocks);
         renderProperties();
     }
 
     function onSelectChange(blockId, colId) {
-        renderEditor();
+        if (!isRichTextEditing) {
+            renderEditor();
+        }
         renderProperties();
     }
 

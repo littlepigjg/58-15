@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>富文本工具栏测试</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        body {
+            padding: 40px;
+            background: #f0f2f5;
+        }
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-title {
+            font-size: 20px;
+            margin-bottom: 20px;
+            color: #374151;
+        }
+        .test-paragraph {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #4b5563;
+            padding: 20px;
+            background: #f9fafb;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+            user-select: text;
+            cursor: text;
+        }
+        .test-info {
+            margin-top: 20px;
+            padding: 12px;
+            background: #eff6ff;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #374151;
+        }
+        .test-output {
+            margin-top: 20px;
+            padding: 12px;
+            background: #f0fdf4;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: monospace;
+            color: #166534;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h2 class="test-title">富文本工具栏测试</h2>
+        <p class="test-info">👆 用鼠标选中下面的部分文字，看看是否会弹出浮动工具栏</p>
+        
+        <div class="block-content" data-block-id="test_block_1">
+            <p class="test-paragraph" style="text-align: left;">
+                这是一段测试文字，你可以用鼠标选中其中的一部分来测试富文本工具栏。
+                试试选中这行文字的一部分，然后点击工具栏上的加粗、斜体、下划线等按钮。
+                你也可以试试修改字号和文字颜色。
+                Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+                Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+            </p>
+        </div>
+
+        <div class="test-info">📝 当前段落 HTML 内容：</div>
+        <pre class="test-output" id="output-html"></pre>
+    </div>
+
+    <script src="js/templateEngine.js"></script>
+    <script src="js/richtext.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            RichText.init(document.body, {
+                onFormat: function(info) {
+                    console.log('格式化完成:', info);
+                    document.getElementById('output-html').textContent = info.html;
+                },
+                onShow: function(selection) {
+                    console.log('工具栏显示:', selection);
+                },
+                onHide: function() {
+                    console.log('工具栏隐藏');
+                    var p = document.querySelector('.test-paragraph');
+                    if (p) {
+                        document.getElementById('output-html').textContent = p.innerHTML;
+                    }
+                }
+            });
+
+            var p = document.querySelector('.test-paragraph');
+            if (p) {
+                document.getElementById('output-html').textContent = p.innerHTML;
+            }
+        });
+    </script>
+</body>
+</html>

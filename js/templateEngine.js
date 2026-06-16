@@ -1,10 +1,107 @@
 const TemplateEngine = (() => {
 
+    var ALLOWED_RICHTEXT_TAGS = ['strong', 'em', 'u', 'span', 'b', 'i'];
+    var ALLOWED_RICHTEXT_STYLES = ['color', 'font-size', 'text-align'];
+
     function escapeHtml(str) {
         if (!str) return '';
         var div = document.createElement('div');
         div.textContent = str;
         return div.innerHTML;
+    }
+
+    function sanitizeRichText(html) {
+        if (!html) return '';
+        if (typeof document === 'undefined') {
+            return escapeHtml(html);
+        }
+        try {
+            var parser = new DOMParser();
+            var doc = parser.parseFromString('<div>' + html + '</div>', 'text/html');
+            var container = doc.body.firstChild;
+            return sanitizeNode(container).innerHTML;
+        } catch (e) {
+            return escapeHtml(html);
+        }
+    }
+
+    function sanitizeNode(node) {
+        var result = document.createElement('div');
+
+        if (node.nodeType === Node.TEXT_NODE) {
+            result.appendChild(document.createTextNode(node.textContent));
+            return result;
+        }
+
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+            return result;
+        }
+
+        var tagName = node.tagName.toLowerCase();
+
+        if (ALLOWED_RICHTEXT_TAGS.indexOf(tagName) === -1) {
+            for (var i = 0; i < node.childNodes.length; i++) {
+                var child = node.childNodes[i];
+                var sanitizedChild = sanitizeNode(child);
+                while (sanitizedChild.firstChild) {
+                    result.appendChild(sanitizedChild.firstChild);
+                }
+            }
+            return result;
+        }
+
+        var cleanTagName = tagName === 'b' ? 'strong' : (tagName === 'i' ? 'em' : tagName);
+        var el = document.createElement(cleanTagName);
+
+        if (cleanTagName === 'span' && node.hasAttributes()) {
+            var styleValue = node.getAttribute('style') || '';
+            var cleanStyles = [];
+            var stylePairs = styleValue.split(';');
+            for (var j = 0; j < stylePairs.length; j++) {
+                var pair = stylePairs[j].trim();
+                if (!pair) continue;
+                var colonIndex = pair.indexOf(':');
+                if (colonIndex === -1) continue;
+                var prop = pair.substring(0, colonIndex).trim().toLowerCase();
+                var val = pair.substring(colonIndex + 1).trim();
+                if (ALLOWED_RICHTEXT_STYLES.indexOf(prop) !== -1 && val) {
+                    cleanStyles.push(prop + ': ' + val);
+                }
+            }
+            if (cleanStyles.length > 0) {
+                el.setAttribute('style', cleanStyles.join('; '));
+            }
+        }
+
+        for (var k = 0; k < node.childNodes.length; k++) {
+            var childNode = node.childNodes[k];
+            var sanitizedChildNode = sanitizeNode(childNode);
+            while (sanitizedChildNode.firstChild) {
+                el.appendChild(sanitizedChildNode.firstChild);
+            }
+        }
+
+        result.appendChild(el);
+        return result;
+    }
+
+    function richTextToEmailHtml(html) {
+        if (!html) return '';
+        var clean = sanitizeRichText(html);
+        clean = clean.replace(/\n/g, '<br>');
+        return clean;
+    }
+
+    function richTextToEditorHtml(html) {
+        if (!html) return '';
+        var clean = sanitizeRichText(html);
+        clean = clean.replace(/\n/g, '<br>');
+        return clean;
+    }
+
+    function isRichText(str) {
+        if (!str) return false;
+        return /<[a-z][\s\S]*>/i.test(str);
     }
 
     function paddingStyle(d) {
@@ -18,7 +115,7 @@ const TemplateEngine = (() => {
         var fontSize = d.fontSize || 28;
         var color = d.color || '#1f2937';
         var fontWeight = d.fontWeight || 'bold';
-        var text = escapeHtml(d.text);
+        var text = richTextToEmailHtml(d.text);
         var style = paddingStyle(d);
 
         return '<table border="0" cellpadding="0" cellspacing="0" width="100%" style="' + style + '">' +
@@ -33,7 +130,7 @@ const TemplateEngine = (() => {
         var fontSize = d.fontSize || 14;
         var lineHeight = d.lineHeight || 1.6;
         var color = d.color || '#4b5563';
-        var text = escapeHtml(d.text).replace(/\n/g, '<br>');
+        var text = richTextToEmailHtml(d.text);
         var style = paddingStyle(d);
 
         return '<table border="0" cellpadding="0" cellspacing="0" width="100%" style="' + style + '">' +
@@ -221,10 +318,10 @@ const TemplateEngine = (() => {
         switch (block.type) {
             case 'heading': {
                 var tag = 'h' + (d.level || 1);
-                return '<' + tag + ' style="margin:0;font-size:' + (d.fontSize || 28) + 'px;color:' + d.color + ';font-weight:' + d.fontWeight + ';text-align:' + d.align + ';line-height:1.3;">' + escapeHtml(d.text) + '</' + tag + '>';
+                return '<' + tag + ' style="margin:0;font-size:' + (d.fontSize || 28) + 'px;color:' + d.color + ';font-weight:' + d.fontWeight + ';text-align:' + d.align + ';line-height:1.3;">' + richTextToEditorHtml(d.text) + '</' + tag + '>';
             }
             case 'paragraph': {
-                return '<p style="margin:0;font-size:' + (d.fontSize || 14) + 'px;line-height:' + d.lineHeight + ';color:' + d.color + ';text-align:' + d.align + ';">' + escapeHtml(d.text).replace(/\n/g, '<br>') + '</p>';
+                return '<p style="margin:0;font-size:' + (d.fontSize || 14) + 'px;line-height:' + d.lineHeight + ';color:' + d.color + ';text-align:' + d.align + ';">' + richTextToEditorHtml(d.text) + '</p>';
             }
             case 'image': {
                 var imgHtml = '<img src="' + escapeHtml(d.src) + '" alt="' + escapeHtml(d.alt || '') + '" style="display:block;max-width:100%;width:' + d.width + '%;height:auto;" />';
@@ -263,6 +360,9 @@ const TemplateEngine = (() => {
         renderFullHtml: renderFullHtml,
         renderBody: renderBody,
         renderBlock: renderBlock,
-        renderEditorBlock: renderEditorBlock
+        renderEditorBlock: renderEditorBlock,
+        sanitizeRichText: sanitizeRichText,
+        isRichText: isRichText,
+        escapeHtml: escapeHtml
     };
 })();
